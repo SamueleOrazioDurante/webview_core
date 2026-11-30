@@ -16,25 +16,16 @@
 #include <string>
 #include <vector>
 
-namespace {
-
-bool IsWaylandDisplay() {
-  GdkDisplay* display = gdk_display_get_default();
-  if (display == nullptr) {
-    return false;
-  }
-  const char* type_name = G_OBJECT_TYPE_NAME(display);
-  return type_name != nullptr && g_str_has_prefix(type_name, "GdkWayland");
-}
-
-}  // namespace
-
 // Native viewport container clipping a child WebKitWebView to the visible
 // Flutter rect while preserving its unclipped layout size. On Wayland (where
-// Flutter 3.50+ composites FlView into a wl_subsurface above GtkWindow's main
-// surface), realizing this container as GDK_WINDOW_SUBSURFACE stacks the
-// WebView surface above FlViewRendererSubsurface while keeping pass-through
-// and clipping synchronized with the parent window.
+// Flutter 3.50+ composites FlView into its own wl_subsurface) a
+// window created by hand as GDK_WINDOW_SUBSURFACE is never painted by GTK: no
+// buffer is ever attached to its wl_surface, so nothing appears on screen.
+// This fork lets GTK own the window instead (the same GDK_WINDOW_CHILD path
+// used on X11): GTK paints it, at the right place, into the toplevel surface,
+// which the compositor draws *below* Flutter's subsurface. The Dart side
+// punches a transparent hole where the WebView must show through - see
+// `_RenderLinuxWebViewSurface.paint` in lib/src/platform_bridge_io.dart.
 struct _WebviewClipBox {
   GtkBin parent_instance;
   int child_offset_x;
@@ -160,7 +151,7 @@ static void webview_clip_box_realize(GtkWidget* widget) {
           ? gtk_widget_get_window(toplevel)
           : nullptr;
 
-  self->is_subsurface = IsWaylandDisplay() && top_win != nullptr;
+  self->is_subsurface = FALSE;
   GdkWindow* parent_window =
       self->is_subsurface ? top_win : gtk_widget_get_parent_window(widget);
 

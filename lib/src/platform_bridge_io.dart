@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -910,6 +911,11 @@ class _LinuxWebViewHostState extends State<_LinuxWebViewHost>
   }
 }
 
+final bool _waylandHolePunch =
+    Platform.isLinux &&
+    (Platform.environment['WAYLAND_DISPLAY'] ?? '').isNotEmpty &&
+    (Platform.environment['GDK_BACKEND'] ?? '') != 'x11';
+
 class _LinuxWebViewSurface extends SingleChildRenderObjectWidget {
   const _LinuxWebViewSurface({
     required this.bridge,
@@ -1268,6 +1274,16 @@ class _RenderLinuxWebViewSurface extends RenderProxyBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     super.paint(context, offset);
+
+    if (_waylandHolePunch) {
+      context.canvas.drawRect(
+        offset & size,
+        Paint()
+          ..blendMode = BlendMode.clear
+          ..isAntiAlias = false,
+      );
+    }
+
     final snapshot = _computeVisibleGeometry(checkOcclusion: false);
     if (!snapshot.visible) {
       _emitGeometry(snapshot);
