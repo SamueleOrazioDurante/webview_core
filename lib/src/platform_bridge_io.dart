@@ -104,11 +104,12 @@ final class IoWebViewBridge extends WebViewPlatformBridge {
     if (_handlerRegistered) {
       return;
     }
-    if (BindingBase.debugBindingType() == null) {
-      return;
+    try {
+      channel.setMethodCallHandler(_handleMethodCall);
+      _handlerRegistered = true;
+    } on FlutterError {
+      // No binding
     }
-    channel.setMethodCallHandler(_handleMethodCall);
-    _handlerRegistered = true;
   }
 
   Future<Object?> _handleMethodCall(MethodCall call) async {
