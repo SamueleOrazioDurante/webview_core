@@ -1081,7 +1081,13 @@ class _RenderLinuxWebViewSurface extends RenderProxyBox {
       return;
     }
     _flutterPointerGrabActive = value;
-    syncGeometryNow();
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle &&
+        _canHitTestView) {
+      syncGeometryNow();
+      return;
+    }
+    _onPaintNeedsSync();
+    SchedulerBinding.instance.scheduleFrame();
   }
 
   set subtreeVisible(bool value) {
@@ -1114,7 +1120,7 @@ class _RenderLinuxWebViewSurface extends RenderProxyBox {
   /// dropdown menu, popup menu, floating dialog, or in-stack overlay).
   bool _isOccludedInView(Rect visibleRect) {
     final targetViewId = _viewId;
-    if (targetViewId == null || debugNeedsLayout) {
+    if (targetViewId == null || !_canHitTestView) {
       return false;
     }
     final List<Offset> samplePoints;
@@ -1158,6 +1164,24 @@ class _RenderLinuxWebViewSurface extends RenderProxyBox {
       }
     }
     return false;
+  }
+
+  /// Whether `RenderView.hitTest` can safely walk this view right now.
+  bool get _canHitTestView {
+    if (!attached || !hasSize) {
+      return false;
+    }
+    if (owner?.debugDoingLayout ?? false) {
+      return false;
+    }
+    var node = parent;
+    while (node != null) {
+      if (node is RenderBox && !node.hasSize) {
+        return false;
+      }
+      node = node.parent;
+    }
+    return true;
   }
 
   _LinuxGeometrySnapshot _computeVisibleGeometry({
